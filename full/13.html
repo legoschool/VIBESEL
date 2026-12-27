@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>나의 행동이 우리에게 미치는 영향</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
-<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<script async src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
     --primary:#7C3AED;--primary-light:#A78BFA;--primary-dark:#5B21B6;
@@ -122,6 +122,37 @@ textarea{min-height:80px;resize:vertical;line-height:1.6}
 @media(max-width:768px){body{font-size:16px;padding:8px}.container{max-width:100%;padding:12px}.btn{min-height:48px;font-size:16px}input,textarea{min-height:44px;font-size:16px}.person{font-size:18px}}
 @media(min-width:769px){.container{max-width:600px}}
 @media print{body *{visibility:hidden}#dashboard-content,#dashboard-content *{visibility:visible}#dashboard-content{position:absolute;left:0;top:0;width:100%}.btn,.nav-buttons,.tab-buttons,#toast,.modal-overlay{display:none!important}.card{break-inside:avoid;box-shadow:none;border:1px solid #ddd}}
+</style>
+<style>
+#one-practice{box-sizing:border-box;width:min(100%,720px);margin:0 auto 12px;line-height:1.55;color:#183b48;background:#fff;border-radius:14px;box-shadow:0 2px 6px #17223312;border:1.5px solid #92b8b3;font-family:inherit;font-size:16px;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+#one-practice summary{padding:11px 15px;cursor:pointer;min-height:42px;background:#e4f7ee;color:#104937;border-radius:13px;font-weight:700}
+#one-practice[open] summary{border-radius:13px 13px 0 0}
+#one-practice>div{padding:15px}
+#one-practice p{margin:0 0 10px;font-size:17px;text-align:left;line-height:1.6;color:#162d3c}
+#one-practice button{min-height:44px;line-height:1.5;cursor:pointer;color:#104937;background:#f7fdfb;border:1.5px solid #83b7a9;padding:9px 14px;border-radius:12px;text-align:left;font:inherit;font-size:16px;font-weight:600}
+#one-practice button[aria-pressed=true]{background:#12664e;color:white}
+#one-practice button[aria-pressed=true]:before{content:"✓ ";font-weight:bold}
+#one-practice .op-answer{display:flex;flex-wrap:wrap;gap:8px}
+#one-practice .op-feedback p{border-radius:10px;padding:12px;background:#f5f5fe;margin:9px 0 0}
+#one-practice strong{display:block;color:#184a72}
+#one-practice .op-clear{margin-top:10px;border:0;text-decoration:underline;background:transparent}
+#one-practice .op-clear[hidden]{display:none}
+:focus-visible{outline:3px solid #164aa1;outline-offset:3px}
+button,[role=button],[onclick],summary{touch-action:manipulation}
+@media(max-width:620px){
+ .screen .nav-btn,.screen .btn-back,.screen .btn-small,.screen .tab-btn,.screen .chip,.screen .choice-btn{min-height:44px}
+ .screen :is(textarea,input:not([type=checkbox]):not([type=radio]),select){font-size:16px}
+ .screen :is(.nav-buttons,.nav-bar,.tabs,.tab-container,.tab-bar){flex-wrap:wrap;gap:7px}
+ .screen button{white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+ .screen textarea,.screen input,.screen button,.screen img,.screen canvas{max-width:100%}
+ .screen{overflow-wrap:anywhere}
+ #one-practice .op-answer button{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .screen *{scroll-behavior:auto!important;transition-duration:0.01ms!important;animation-duration:0.01ms!important;animation-iteration-count:1!important}
+}
+@media print{#one-practice{display:none}}
+
 </style>
 </head>
 <body>
@@ -316,15 +347,41 @@ textarea{min-height:80px;resize:vertical;line-height:1.6}
 <div id="scriptModal" class="modal-overlay"><div class="modal-content"><div class="modal-icon">📝</div><div class="modal-message" id="scriptText" style="text-align:left;max-height:50vh;overflow:auto;font-size:14px;font-weight:400;white-space:pre-line"></div><div class="modal-buttons"><button class="btn btn-secondary btn-sm" onclick="closeScriptModal()">닫기</button></div></div></div>
 
 <script type="module">
-import{initializeApp}from"https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import{getAuth,signInAnonymously,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import{getFirestore,doc,setDoc,getDoc,deleteDoc,onSnapshot,collection,getDocs}from"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+let initializeApp,getAuth,signInAnonymously,onAuthStateChanged,getFirestore,doc,setDoc,getDoc,deleteDoc,onSnapshot,collection,getDocs;
+let enterRoom;const requested=new Promise(resolve=>{enterRoom=resolve;});
+let connecting=false;
+async function connectRoom(){
+ if(connecting)return false;
+ connecting=true;
+ const note=document.createElement('div');
+ note.setAttribute('role','status');
+ note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:12px 18px;border-radius:12px;background:#18283c;color:white;z-index:2147483600';
+ note.textContent='수업 방에 연결하고 있습니다.';document.body.append(note);
+ try{
+   enterRoom();
+   await authReady;
+   if(!auth?.currentUser||!db)throw Error('offline');
+   return true;
+ }catch{
+   note.textContent='방에 연결하지 못했습니다. 연결을 확인한 뒤 새로고침하거나 혼자 체험해 주세요.';
+   setTimeout(()=>note.remove(),4800);
+   return false;
+ }finally{connecting=false;if(auth?.currentUser&&db)note.remove();}
+}
+
+
+
+
 
 const firebaseConfig={apiKey:"AIzaSyCtaNdcziJ3uJK4p-KGbTGt39f1_1mNK2s",authDomain:"emo-dex.firebaseapp.com",projectId:"emo-dex",storageBucket:"emo-dex.firebasestorage.app",messagingSenderId:"994736049700",appId:"1:994736049700:web:8233fa7b68cd6e0cccd2b1",measurementId:"G-6YLB5C6VNR"};
 const APP_ID='sel-lesson-24';
 let app,auth,db,currentUser=null,useFirebase=false;
+
+const authReady=requested.then(async()=>{
+[{initializeApp},{getAuth,signInAnonymously,onAuthStateChanged},{getFirestore,doc,setDoc,getDoc,deleteDoc,onSnapshot,collection,getDocs}]=await Promise.all([import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")]);
 try{app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app)}catch(e){}
-const authReady=new Promise(r=>{if(!auth){r(null);return}const t=setTimeout(()=>r(null),5000);onAuthStateChanged(auth,u=>{if(u){currentUser=u;useFirebase=true;clearTimeout(t);r(u)}});signInAnonymously(auth).catch(()=>{clearTimeout(t);r(null)})});
+return new Promise(r=>{if(!auth){r(null);return}const t=setTimeout(()=>r(null),5000);onAuthStateChanged(auth,u=>{if(u){currentUser=u;useFirebase=true;clearTimeout(t);r(u)}});signInAnonymously(auth).catch(()=>{clearTimeout(t);r(null)})});
+}).catch(()=>null);
 
 function getRoomRef(c){return doc(db,'artifacts',APP_ID,'public','data','rooms',c)}
 function getStudentRef(c,n){return doc(db,'artifacts',APP_ID,'public','data','rooms',c,'students',n)}
@@ -643,11 +700,11 @@ async function copyClip(t){try{await navigator.clipboard.writeText(t);showToast(
 window.copyRoomCode=function(){copyClip(currentRoomCode)};
 
 // ═══ 방/인증 ═══
-window.createRoom=async function(){await authReady;const n=document.getElementById('teacher-name').value.trim();const p=document.getElementById('room-password').value.trim();if(!n){showToast('닉네임을 입력해주세요.','error');return}if(!/^\d{4}$/.test(p)){showToast('비밀번호는 숫자 4자리입니다.','error');return}const c=String(Math.floor(Math.random()*900000+100000));const exp=new Date();exp.setDate(exp.getDate()+30);await DB.saveRoom(c,{teacherName:n,password:await hashPw(p),createdAt:new Date().toISOString(),expiresAt:exp.toISOString()});currentRoomCode=c;isTeacher=true;isSoloMode=false;document.getElementById('room-code-display').textContent=c;showScreen('screen-room-created')};
+window.createRoom=async function(){if(!await connectRoom())return;const n=document.getElementById('teacher-name').value.trim();const p=document.getElementById('room-password').value.trim();if(!n){showToast('닉네임을 입력해주세요.','error');return}if(!/^\d{4}$/.test(p)){showToast('비밀번호는 숫자 4자리입니다.','error');return}const c=String(Math.floor(Math.random()*900000+100000));const exp=new Date();exp.setDate(exp.getDate()+30);await DB.saveRoom(c,{teacherName:n,password:await hashPw(p),createdAt:new Date().toISOString(),expiresAt:exp.toISOString()});currentRoomCode=c;isTeacher=true;isSoloMode=false;document.getElementById('room-code-display').textContent=c;showScreen('screen-room-created')};
 window.goToDashboard=function(){document.getElementById('dash-room-code').textContent=currentRoomCode;showScreen('screen-dashboard');startDashboardListener()};
-window.joinAsTeacher=async function(){await authReady;const c=document.getElementById('teacher-room-code').value.trim();const p=document.getElementById('teacher-password').value.trim();if(!c||!p){showToast('입력을 확인해주세요.','error');return}const r=await DB.getRoom(c);if(!r){showToast('존재하지 않는 방입니다.','error');return}if(r.expiresAt&&new Date(r.expiresAt)<new Date()){await DB.deleteRoom(c);showToast('만료된 방입니다.','error');return}if(r.password!==await hashPw(p)){showToast('비밀번호가 틀렸습니다.','error');return}currentRoomCode=c;isTeacher=true;isSoloMode=false;goToDashboard()};
+window.joinAsTeacher=async function(){if(!await connectRoom())return;const c=document.getElementById('teacher-room-code').value.trim();const p=document.getElementById('teacher-password').value.trim();if(!c||!p){showToast('입력을 확인해주세요.','error');return}const r=await DB.getRoom(c);if(!r){showToast('존재하지 않는 방입니다.','error');return}if(r.expiresAt&&new Date(r.expiresAt)<new Date()){await DB.deleteRoom(c);showToast('만료된 방입니다.','error');return}if(r.password!==await hashPw(p)){showToast('비밀번호가 틀렸습니다.','error');return}currentRoomCode=c;isTeacher=true;isSoloMode=false;goToDashboard()};
 
-window.joinAsStudent=async function(){await authReady;const c=document.getElementById('student-room-code').value.trim();const n=document.getElementById('student-nickname').value.trim();if(!c||!n){showToast('방 코드와 닉네임을 입력해주세요.','error');return}const r=await DB.getRoom(c);if(!r){showToast('존재하지 않는 방입니다.','error');return}if(r.expiresAt&&new Date(r.expiresAt)<new Date()){await DB.deleteRoom(c);showToast('만료된 방입니다.','error');return}
+window.joinAsStudent=async function(){if(!await connectRoom())return;const c=document.getElementById('student-room-code').value.trim();const n=document.getElementById('student-nickname').value.trim();if(!c||!n){showToast('방 코드와 닉네임을 입력해주세요.','error');return}const r=await DB.getRoom(c);if(!r){showToast('존재하지 않는 방입니다.','error');return}if(r.expiresAt&&new Date(r.expiresAt)<new Date()){await DB.deleteRoom(c);showToast('만료된 방입니다.','error');return}
     const ex=await DB.getStudent(c,n);
     if(ex){
         showConfirmModal(`<strong>${esc(n)}</strong>님, 이전 기록이 있어요!<br><br>📊 완료 시나리오: ${ex.completedScenarios?.length||0}개<br>🏆 배지: ${ex.earnedBadges?.length||0}개<br><br>이어서 할까요?`,async()=>{
@@ -1206,5 +1263,56 @@ window.closeScriptModal=function(){document.getElementById('scriptModal').style.
 window.resetData=function(){showConfirmModal('모든 학생 데이터를 삭제하시겠습니까?<br><br>⚠️ 되돌릴 수 없습니다.<br>✅ 방 코드와 비밀번호는 그대로 유지되어 다시 접속할 수 있어요.',async()=>{await DB.clearStudents(currentRoomCode);dashboardData={};renderDashboard({});showToast('🗑️ 학생 데이터 초기화 완료','success')})};
 
 </script>
-</body>
+<script type="module">
+
+// 개인 연습에서는 방에 접속하거나 응답을 저장하지 않는다.
+{
+ const scene=["내 행동의 물결", "다음 친구를 위해 미술 도구를 정리하면 어떤 일이 생길까요?", "바로 시작할 수 있어요", "다음 모둠이 찾을 물건을 먼저 꺼내 놓을 수 있어요.", "함께 치우기 쉬워요", "빗자루와 쓰레받기를 나눠 들면 금방 끝낼 수 있어요.", "더 오래 쓸 수 있어요", "뚜껑을 닫으면 물감이 굳지 않아 다음에도 사용할 수 있어요."];
+ const first=document.querySelector('.screen.active');
+ const intro=document.querySelector('button[onclick^="startSolo"]');
+ const panel=document.createElement('details');
+ panel.id='one-practice';
+ panel.innerHTML='<summary>한 장면 더 연습하기 · '+scene[0]+'</summary><div><p>'+scene[1]+'</p><div class="op-answer"></div><div class="op-feedback" aria-live="polite"></div><button class="op-clear" type="button">선택 지우기</button></div>';
+ const feedback=panel.querySelector('.op-feedback'), choices=panel.querySelector('.op-answer');
+ const clear=panel.querySelector('.op-clear');
+ const reset=()=>{choices.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed','false'));feedback.replaceChildren();clear.hidden=true;};
+ [2,4,6].forEach(i=>{
+   const btn=document.createElement('button');
+   btn.type='button';btn.textContent=scene[i];choices.appendChild(btn);
+   btn.onclick=()=>{
+     const selected=btn.getAttribute('aria-pressed')==='true';
+     btn.setAttribute('aria-pressed',String(!selected));feedback.replaceChildren();
+     Array.from(choices.children).forEach((el,n)=>{
+       if(el.getAttribute('aria-pressed')!=='true')return;
+       const line=document.createElement('p'),label=document.createElement('strong');
+       label.textContent=scene[2+n*2];line.append(label,document.createTextNode(scene[n*2+3]));feedback.appendChild(line);
+     });
+     clear.hidden=!feedback.childElementCount;
+   };
+ });
+ clear.onclick=reset;reset();
+ const sync=()=>{
+   if(first.classList.contains('active')){panel.remove();reset();panel.open=false;return;}
+ };
+ const observer=new MutationObserver(sync);observer.observe(first,{attributes:true,attributeFilter:['class']});
+ intro.addEventListener('click',()=>{if(!first.classList.contains('active'))first.parentNode.insertBefore(panel,first.parentNode.firstChild);});
+ document.addEventListener('keydown',ev=>{
+   if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[role="button"][onclick]:not(button):not(input)')){
+     ev.preventDefault();ev.target.click();
+   }
+ });
+ function keys(root){
+   root.querySelectorAll('div[onclick],span[onclick],li[onclick]').forEach(el=>{
+     if(el.hasAttribute('role')||el.querySelector('button,input,a,textarea,[onclick]')||el.closest('button,a,label'))return;
+     el.setAttribute('role','button');el.tabIndex=0;
+   });
+ }
+ keys(document);
+ new MutationObserver(changes=>{
+   for(const c of changes)if(c.addedNodes.length&&c.target.nodeType===1)keys(c.target);
+ }).observe(document.body,{subtree:true,childList:true});
+}
+
+
+</script></body>
 </html>

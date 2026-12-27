@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>잘 듣는 것이 왜 중요할까</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
-<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<script async src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
     --primary: #7C3AED;
@@ -136,6 +136,37 @@ textarea { min-height: 80px; resize: vertical; }
 .meditation-box { background: linear-gradient(135deg, #1E1B4B, #312E81); color: white; border-radius: 20px; padding: 28px; text-align: center; margin: 16px 0; }
 .meditation-box p { font-size: 17px; line-height: 2; margin: 12px 0; }
 .meditation-box .glow { color: #C4B5FD; font-weight: 900; font-size: 19px; }
+</style>
+<style>
+#one-practice{box-sizing:border-box;width:min(100%,720px);margin:0 auto 12px;line-height:1.55;color:#183b48;background:#fff;border-radius:14px;box-shadow:0 2px 6px #17223312;border:1.5px solid #92b8b3;font-family:inherit;font-size:16px;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+#one-practice summary{padding:11px 15px;cursor:pointer;min-height:42px;background:#e4f7ee;color:#104937;border-radius:13px;font-weight:700}
+#one-practice[open] summary{border-radius:13px 13px 0 0}
+#one-practice>div{padding:15px}
+#one-practice p{margin:0 0 10px;font-size:17px;text-align:left;line-height:1.6;color:#162d3c}
+#one-practice button{min-height:44px;line-height:1.5;cursor:pointer;color:#104937;background:#f7fdfb;border:1.5px solid #83b7a9;padding:9px 14px;border-radius:12px;text-align:left;font:inherit;font-size:16px;font-weight:600}
+#one-practice button[aria-pressed=true]{background:#12664e;color:white}
+#one-practice button[aria-pressed=true]:before{content:"✓ ";font-weight:bold}
+#one-practice .op-answer{display:flex;flex-wrap:wrap;gap:8px}
+#one-practice .op-feedback p{border-radius:10px;padding:12px;background:#f5f5fe;margin:9px 0 0}
+#one-practice strong{display:block;color:#184a72}
+#one-practice .op-clear{margin-top:10px;border:0;text-decoration:underline;background:transparent}
+#one-practice .op-clear[hidden]{display:none}
+:focus-visible{outline:3px solid #164aa1;outline-offset:3px}
+button,[role=button],[onclick],summary{touch-action:manipulation}
+@media(max-width:620px){
+ .screen .nav-btn,.screen .btn-back,.screen .btn-small,.screen .tab-btn,.screen .chip,.screen .choice-btn{min-height:44px}
+ .screen :is(textarea,input:not([type=checkbox]):not([type=radio]),select){font-size:16px}
+ .screen :is(.nav-buttons,.nav-bar,.tabs,.tab-container,.tab-bar){flex-wrap:wrap;gap:7px}
+ .screen button{white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+ .screen textarea,.screen input,.screen button,.screen img,.screen canvas{max-width:100%}
+ .screen{overflow-wrap:anywhere}
+ #one-practice .op-answer button{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .screen *{scroll-behavior:auto!important;transition-duration:0.01ms!important;animation-duration:0.01ms!important;animation-iteration-count:1!important}
+}
+@media print{#one-practice{display:none}}
+
 </style>
 </head>
 <body>
@@ -620,9 +651,31 @@ textarea { min-height: 80px; resize: vertical; }
 
 <!-- Firebase + App Logic -->
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+let initializeApp,getAuth, signInAnonymously, onAuthStateChanged,getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs, query, where;
+let enterRoom;const requested=new Promise(resolve=>{enterRoom=resolve;});
+let connecting=false;
+async function connectRoom(){
+ if(connecting)return false;
+ connecting=true;
+ const note=document.createElement('div');
+ note.setAttribute('role','status');
+ note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:12px 18px;border-radius:12px;background:#18283c;color:white;z-index:2147483600';
+ note.textContent='수업 방에 연결하고 있습니다.';document.body.append(note);
+ try{
+   enterRoom();
+   await authReady;
+   if(!auth?.currentUser||!db)throw Error('offline');
+   return true;
+ }catch{
+   note.textContent='방에 연결하지 못했습니다. 연결을 확인한 뒤 새로고침하거나 혼자 체험해 주세요.';
+   setTimeout(()=>note.remove(),4800);
+   return false;
+ }finally{connecting=false;if(auth?.currentUser&&db)note.remove();}
+}
+
+
+
+
 
 const firebaseConfig = {
     apiKey: "AIzaSyCtaNdcziJ3uJK4p-KGbTGt39f1_1mNK2s",
@@ -637,15 +690,19 @@ const firebaseConfig = {
 const APP_ID = 'sel-lesson-20';
 
 let app, auth, db, currentUser = null, useFirebase = false;
+
+
+const localDB = {};
+let authReady =requested.then(async()=>{
+[{ initializeApp },{ getAuth, signInAnonymously, onAuthStateChanged },{ getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs, query, where }]=await Promise.all([import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")]);
 try {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getFirestore(app);
     useFirebase = true;
 } catch(e) { console.log('Firebase init failed:', e); }
-
-const localDB = {};
-let authReady = initAuth();
+return initAuth();
+}).catch(()=>null);
 
 async function initAuth() {
     if (!auth) return null;
@@ -952,7 +1009,7 @@ async function copyToClipboard(text) {
 
 // ═══ 방 만들기 ═══
 window.createRoom = async function() {
-    await authReady;
+    if(!await connectRoom())return;
     const nick = document.getElementById('teacher-nickname').value.trim();
     const pw = document.getElementById('teacher-password').value.trim();
     if (!nick) { showToast('닉네임을 입력해주세요.', 'error'); return; }
@@ -976,7 +1033,7 @@ window.enterDashboard = function() {
 
 // ═══ 교사 접속 ═══
 window.joinAsTeacher = async function() {
-    await authReady;
+    if(!await connectRoom())return;
     const code = document.getElementById('teacher-room-code').value.trim();
     const pw = document.getElementById('teacher-join-password').value.trim();
     if (!code || !pw) { showToast('방 코드와 비밀번호를 입력해주세요.', 'error'); return; }
@@ -993,7 +1050,7 @@ window.joinAsTeacher = async function() {
 
 // ═══ 학생 입장 & 재입장 이어하기 ═══
 window.joinAsStudent = async function() {
-    await authReady;
+    if(!await connectRoom())return;
     const code = document.getElementById('student-room-code').value.trim();
     const nick = document.getElementById('student-nickname').value.trim();
     if (!code || !nick) { showToast('방 코드와 닉네임을 입력해주세요.', 'error'); return; }
@@ -1805,5 +1862,56 @@ window.addEventListener('pagehide', () => {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveStudentProgress(); }
 });
 </script>
-</body>
+<script type="module">
+
+// 개인 연습에서는 방에 접속하거나 응답을 저장하지 않는다.
+{
+ const scene=["듣는 연습", "친구가 “오늘은 뭔가 다 꼬였어.”라고 말했습니다.", "기다려요", "잠시 말을 멈추고 이야기를 더 들을 자리를 만들어 주세요.", "들은 말을 되짚어요", "“마음대로 안 된 일이 많았구나.”라고 들은 대로 짚어봐요.", "원하는 걸 물어요", "“그냥 들어줄까? 같이 방법을 찾아볼까?”라고 물어봐요."];
+ const first=document.querySelector('.screen.active');
+ const intro=document.querySelector('button[onclick^="startSolo"]');
+ const panel=document.createElement('details');
+ panel.id='one-practice';
+ panel.innerHTML='<summary>한 장면 더 연습하기 · '+scene[0]+'</summary><div><p>'+scene[1]+'</p><div class="op-answer"></div><div class="op-feedback" aria-live="polite"></div><button class="op-clear" type="button">선택 지우기</button></div>';
+ const feedback=panel.querySelector('.op-feedback'), choices=panel.querySelector('.op-answer');
+ const clear=panel.querySelector('.op-clear');
+ const reset=()=>{choices.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed','false'));feedback.replaceChildren();clear.hidden=true;};
+ [2,4,6].forEach(i=>{
+   const btn=document.createElement('button');
+   btn.type='button';btn.textContent=scene[i];choices.appendChild(btn);
+   btn.onclick=()=>{
+     const selected=btn.getAttribute('aria-pressed')==='true';
+     btn.setAttribute('aria-pressed',String(!selected));feedback.replaceChildren();
+     Array.from(choices.children).forEach((el,n)=>{
+       if(el.getAttribute('aria-pressed')!=='true')return;
+       const line=document.createElement('p'),label=document.createElement('strong');
+       label.textContent=scene[2+n*2];line.append(label,document.createTextNode(scene[n*2+3]));feedback.appendChild(line);
+     });
+     clear.hidden=!feedback.childElementCount;
+   };
+ });
+ clear.onclick=reset;reset();
+ const sync=()=>{
+   if(first.classList.contains('active')){panel.remove();reset();panel.open=false;return;}
+ };
+ const observer=new MutationObserver(sync);observer.observe(first,{attributes:true,attributeFilter:['class']});
+ intro.addEventListener('click',()=>{if(!first.classList.contains('active'))first.parentNode.insertBefore(panel,first.parentNode.firstChild);});
+ document.addEventListener('keydown',ev=>{
+   if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[role="button"][onclick]:not(button):not(input)')){
+     ev.preventDefault();ev.target.click();
+   }
+ });
+ function keys(root){
+   root.querySelectorAll('div[onclick],span[onclick],li[onclick]').forEach(el=>{
+     if(el.hasAttribute('role')||el.querySelector('button,input,a,textarea,[onclick]')||el.closest('button,a,label'))return;
+     el.setAttribute('role','button');el.tabIndex=0;
+   });
+ }
+ keys(document);
+ new MutationObserver(changes=>{
+   for(const c of changes)if(c.addedNodes.length&&c.target.nodeType===1)keys(c.target);
+ }).observe(document.body,{subtree:true,childList:true});
+}
+
+
+</script></body>
 </html>
